@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
-import { fetchMetrics, fetchMovements, formatMoney } from "./api";
+import {
+  fetchMetrics,
+  fetchMovements,
+  fetchNecessityScale,
+  formatMoney,
+} from "./api";
 import CategoryBreakdown from "./components/CategoryBreakdown";
 import MonthlyComparison from "./components/MonthlyComparison";
+import NecessityLegend from "./components/NecessityLegend";
 import ThemeToggle from "./components/ThemeToggle";
 import TransactionList from "./components/TransactionList";
 
@@ -17,6 +23,7 @@ export default function App() {
   const [theme, setTheme] = useState(readInitialTheme);
   const [metrics, setMetrics] = useState(null);
   const [movements, setMovements] = useState([]);
+  const [necessityLevels, setNecessityLevels] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -31,17 +38,23 @@ export default function App() {
       setLoading(true);
       setError("");
       try {
-        const [metricsPayload, movementsPayload] = await Promise.all([
+        const [metricsPayload, movementsPayload, scalePayload] = await Promise.all([
           fetchMetrics(),
           fetchMovements(),
+          fetchNecessityScale(),
         ]);
         if (controller.signal.aborted) return;
         setMetrics(metricsPayload);
         setMovements(movementsPayload.items || []);
+        setNecessityLevels(scalePayload.levels || []);
       } catch (err) {
         if (controller.signal.aborted) return;
         const message = err instanceof Error ? err.message : "Failed to load dashboard data";
-        setError(message === "Failed to fetch" ? "API unreachable. Is backend-dev healthy on :8000?" : message);
+        setError(
+          message === "Failed to fetch"
+            ? "API unreachable. Is backend-dev healthy on :8000?"
+            : message,
+        );
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -51,6 +64,9 @@ export default function App() {
   }, []);
 
   const topCategory = metrics?.by_category?.[0];
+  const excessiveCount = movements.filter(
+    (row) => Number(row.necessity_level) >= 4 && Number(row.amount) < 0,
+  ).length;
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
@@ -63,8 +79,8 @@ export default function App() {
             Ledger
           </p>
           <p className="mt-3 max-w-xl text-base leading-relaxed" style={{ color: "var(--fg-muted)" }}>
-            Personal spend radar: category pressure, November spike vs calm months, and every
-            categorized movement in one place.
+            Personal spend radar: category pressure, necessity judgment, November spike vs calm
+            months, and every categorized movement in one place.
           </p>
         </div>
         <ThemeToggle
@@ -79,7 +95,10 @@ export default function App() {
         </p>
       )}
       {error && (
-        <p className="rise mb-8 rounded-lg px-4 py-3 text-sm" style={{ background: "var(--accent-soft)", color: "var(--danger)" }}>
+        <p
+          className="rise mb-8 rounded-lg px-4 py-3 text-sm"
+          style={{ background: "var(--accent-soft)", color: "var(--danger)" }}
+        >
           {error}
         </p>
       )}
@@ -87,7 +106,7 @@ export default function App() {
       {!loading && !error && (
         <>
           <section
-            className="rise mb-10 grid gap-6 border-y py-6 sm:grid-cols-3"
+            className="rise mb-10 grid gap-6 border-y py-6 sm:grid-cols-4"
             style={{ borderColor: "var(--panel-line)" }}
           >
             <div>
@@ -119,6 +138,17 @@ export default function App() {
                 {movements.length}
               </p>
             </div>
+            <div>
+              <p className="text-sm" style={{ color: "var(--fg-muted)" }}>
+                Excessive / unnecessary
+              </p>
+              <p
+                className="mt-1 font-display text-3xl font-semibold tabular-nums"
+                style={{ color: excessiveCount ? "var(--danger)" : "var(--accent)" }}
+              >
+                {excessiveCount}
+              </p>
+            </div>
           </section>
 
           <div className="grid gap-12 lg:grid-cols-[1.1fr_0.9fr]">
@@ -129,7 +159,8 @@ export default function App() {
             <MonthlyComparison metrics={metrics} />
           </div>
 
-          <div className="mt-14">
+          <div className="mt-14 grid gap-12 lg:grid-cols-[0.85fr_1.15fr]">
+            <NecessityLegend levels={necessityLevels} />
             <TransactionList items={movements} />
           </div>
         </>

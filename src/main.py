@@ -7,10 +7,12 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.agents.evaluator import Evaluator
 from src.agents.ingester import Ingester
 from src.config import APP_NAME, APP_VERSION, WORKDIR
 from src.db import ExpenseDB
 from src.metrics import compute_metrics
+from src.presentation import enrich_movement, necessity_scale_payload
 
 print("WORKDIR", WORKDIR)
 
@@ -42,6 +44,8 @@ def root() -> dict[str, str]:
         "health": "/health",
         "movements": "/api/movements",
         "metrics": "/api/metrics",
+        "necessity_scale": "/api/necessity-scale",
+        "evaluate": "/api/evaluate",
     }
 
 
@@ -51,13 +55,19 @@ def list_movements() -> dict[str, Any]:
     db = ExpenseDB()
     try:
         items = sorted(
-            db.list_movements(),
+            (enrich_movement(row) for row in db.list_movements()),
             key=lambda row: (str(row.get("date") or ""), str(row.get("concept") or "")),
             reverse=True,
         )
         return {"count": len(items), "items": items}
     finally:
         db.close()
+
+
+@app.get("/api/necessity-scale")
+def get_necessity_scale() -> dict[str, Any]:
+    """Expose the in-code necessity dictionary for UI expansion."""
+    return necessity_scale_payload()
 
 
 @app.get("/api/metrics")
@@ -76,3 +86,10 @@ def trigger_ingest(csv_path: str = "expenses_log.csv") -> dict[str, Any]:
     """Run the Fase 1 ingester pipeline (CSV -> Jev -> TinyDB)."""
     ingester = Ingester()
     return ingester.run(csv_path)
+
+
+@app.post("/api/evaluate")
+def trigger_evaluate(only_missing: bool = False) -> dict[str, Any]:
+    """Run the Fase 3 evaluator (expenses -> Jev Score -> necessity_level)."""
+    evaluator = Evaluator()
+    return evaluator.run(only_missing=only_missing)

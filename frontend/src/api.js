@@ -26,6 +26,10 @@ export function fetchMetrics() {
   return getJson("/api/metrics");
 }
 
+export function fetchNecessityScale() {
+  return getJson("/api/necessity-scale");
+}
+
 export function formatMoney(value) {
   return new Intl.NumberFormat("es-ES", {
     style: "currency",
@@ -38,5 +42,8 @@ export function formatMonth(ym) {
   if (!ym) return "—";
   const [year, month] = ym.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, 1));
-  return new Intl.DateTimeFormat("en", { month: "short", year: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    year: "numeric",
+  }).format(date);
 }
