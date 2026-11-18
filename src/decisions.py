@@ -12,6 +12,7 @@ from src.config import (
     JEV_MODEL,
     OPENROUTER_API_KEY,
     OPENROUTER_DECISIONS_URL,
+    necessity_criteria,
 )
 
 
@@ -20,6 +21,16 @@ class ChoiceResult:
     """Typed Choice answer from a Decisions model."""
 
     choice: str
+    confidence: float
+    probabilities: dict[str, float]
+
+
+@dataclass(frozen=True)
+class ScoreResult:
+    """Typed Score answer mapped onto an ordered integer level."""
+
+    level: int
+    score: float
     confidence: float
     probabilities: dict[str, float]
 
@@ -85,6 +96,57 @@ class DecisionsClient:
             },
         )
 
+    def score(
+        self,
+        state: dict[str, Any],
+        *,
+        question_name: str,
+        instructions: str,
+        criteria: list[str],
+        model: str | None = None,
+    ) -> ScoreResult:
+        """Ask a Score question and map the weighted position to a 1-based level."""
+        if not criteria:
+            raise ValueError("Score criteria must be a non-empty ordered list")
+        payload = {
+            "model": model or self.model,
+            "state": state,
+            "questions": {
+                question_name: {
+                    "type": "score",
+                    "instructions": instructions,
+                    "criteria": criteria,
+                }
+            },
+        }
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        print("decisions_url", self.decisions_url)
+        print("decisions_model", payload["model"])
+        with httpx.Client(timeout=self.timeout) as client:
+            response = client.post(self.decisions_url, headers=headers, json=payload)
+            response.raise_for_status()
+            body = response.json()
+
+        answer = body["answers"][question_name]
+        if answer.get("type") != "score":
+            raise ValueError(f"Expected score answer, got: {answer}")
+
+        raw_score = float(answer.get("score") or 0.0)
+        # Decisions Score uses 0-based positions across criteria.
+        level = int(round(raw_score)) + 1
+        level = max(1, min(len(criteria), level))
+        return ScoreResult(
+            level=level,
+            score=raw_score,
+            confidence=float(answer.get("confidence") or 0.0),
+            probabilities={
+                str(k): float(v) for k, v in (answer.get("probabilities") or {}).items()
+            },
+        )
+
 
 def categorize_movement(
     *,
@@ -110,4 +172,33 @@ def categorize_movement(
             "Use the most specific matching expense category otherwise."
         ),
         criteria=EXPENSE_CATEGORIES,
+    )
+
+
+def score_necessity(
+    *,
+    date: str,
+    concept: str,
+    amount: float,
+    category: str | None = None,
+    client: DecisionsClient | None = None,
+) -> ScoreResult:
+    """Score how necessary an expense is on the closed 1..5 NECESSITY_SCALE."""
+    decisions = client or DecisionsClient()
+    state = {
+        "date": date,
+        "concept": concept,
+        "amount": amount,
+        "category": category or "",
+        "sign": "income" if amount >= 0 else "expense",
+    }
+    return decisions.score(
+        state,
+        question_name="necessity",
+        instructions=(
+            "How necessary is this expense for a person with a modest salary? "
+            "Use the ordered scale from indispensable living costs (lowest index) "
+            "to unnecessary impulse purchases (highest index)."
+        ),
+        criteria=necessity_criteria(),
     )

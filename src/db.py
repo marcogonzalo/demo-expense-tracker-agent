@@ -75,5 +75,29 @@ class ExpenseDB:
     def list_movements(self) -> list[dict[str, Any]]:
         return list(self._db.all())
 
+    def list_expenses(self) -> list[dict[str, Any]]:
+        """Return expense movements only (negative amounts)."""
+        return [row for row in self.list_movements() if float(row.get("amount") or 0) < 0]
+
+    def update_necessity(
+        self,
+        mid: str,
+        *,
+        necessity_level: int,
+        necessity_confidence: float,
+    ) -> bool:
+        """Patch necessity fields on an existing movement. Returns True if updated."""
+        Movement = Query()
+        updated = self._db.update(
+            {
+                "necessity_level": int(necessity_level),
+                "necessity_confidence": float(necessity_confidence),
+            },
+            Movement.id == mid,
+        )
+        print("necessity_update_id", mid)
+        print("necessity_update_count", len(updated))
+        return len(updated) > 0
+
     def count(self) -> int:
         return len(self._db)
