@@ -17,6 +17,9 @@ OPENROUTER_BASE_URL = os.getenv(
 OPENROUTER_CHAT_MODEL = os.getenv(
     "OPENROUTER_CHAT_MODEL", "google/gemini-2.5-flash"
 )
+OPENROUTER_ANALYST_MODEL = os.getenv(
+    "OPENROUTER_ANALYST_MODEL", "deepseek/deepseek-r1"
+)
 OPENROUTER_DECISIONS_URL = os.getenv(
     "OPENROUTER_DECISIONS_URL", "https://openrouter.ai/api/alpha/decisions"
 )
