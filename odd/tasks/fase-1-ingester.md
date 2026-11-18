@@ -14,10 +14,10 @@ Test runner: `docker compose --profile test run --rm backend-test`
 
 ## Tasks
 
-- T1 — S1 — route: inline — status: done — evidence: tests/test_llm.py + tests/test_agent.py green in Docker
-- T2 — S2+S3(path) — route: inline — status: done — evidence: tests/test_tools.py green (traversal cases)
-- T3 — S3(loop limits) — route: inline — status: done — evidence: MaxIterationsExceeded / MaxToolCallsExceeded tests green
-- T4 — S4 — route: inline — status: done — evidence: tests/test_decisions.py + test_db.py + test_ingester.py green; coverage 94%
+- T1 — S1 — route: inline — status: done — commit: 58f9cd6
+- T2 — S2+S3(path) — route: inline — status: done — commit: 6c0fd3b
+- T3 — S3(loop limits) — route: inline — status: done — commit: 58f9cd6
+- T4 — S4 — route: inline — status: done — commit: 92cd133
 
 ## Log
 
