@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #08110e;
+  --color-ink-soft: #12201a;
+  --color-fog: #d7e4db;
+  --color-paper: #eef4ef;
+  --color-mint: #6dffb0;
+  --color-mint-deep: #12a867;
+  --color-coral: #ff7a59;
+  --color-line: color-mix(in oklab, var(--color-fog) 18%, transparent);
+}
+
+:root {
+  color-scheme: light;
+  --bg: var(--color-paper);
+  --bg-elevated: #f7faf7;
+  --fg: #142019;
+  --fg-muted: #4d6358;
+  --accent: var(--color-mint-deep);
+  --accent-soft: color-mix(in oklab, var(--color-mint-deep) 16%, white);
+  --danger: #c2410c;
+  --panel-line: color-mix(in oklab, #142019 12%, transparent);
+  --glow: radial-gradient(ellipse 80% 50% at 10% -10%, #b7f5d055, transparent 55%),
+    radial-gradient(ellipse 60% 40% at 90% 0%, #ffd0c055, transparent 50%);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: var(--color-ink);
+  --bg-elevated: var(--color-ink-soft);
+  --fg: #e8f2eb;
+  --fg-muted: #8aa394;
+  --accent: var(--color-mint);
+  --accent-soft: color-mix(in oklab, var(--color-mint) 14%, transparent);
+  --danger: var(--color-coral);
+  --panel-line: color-mix(in oklab, var(--color-fog) 14%, transparent);
+  --glow: radial-gradient(ellipse 70% 45% at 8% -8%, #1f6b4a55, transparent 55%),
+    radial-gradient(ellipse 55% 35% at 92% 0%, #5a2a2255, transparent 50%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--fg);
+  background-image: var(--glow);
+  background-attachment: fixed;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.rise {
+  animation: rise-in 0.55s ease both;
+}
+
+.bar-fill {
+  transform-origin: left center;
+  animation: bar-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
