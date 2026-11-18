@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.agents.analyst import Analyst
@@ -12,6 +12,7 @@ from src.agents.evaluator import Evaluator
 from src.agents.ingester import Ingester
 from src.config import APP_NAME, APP_VERSION, WORKDIR
 from src.db import ExpenseDB
+from src.llm import OpenRouterError
 from src.metrics import compute_metrics
 from src.presentation import enrich_movement, necessity_scale_payload
 
@@ -100,5 +101,13 @@ def trigger_evaluate(only_missing: bool = False) -> dict[str, Any]:
 @app.post("/api/advice")
 def trigger_advice() -> dict[str, Any]:
     """Run the Fase 4 analyst advisor (System Two savings report)."""
-    analyst = Analyst()
-    return analyst.run()
+    try:
+        analyst = Analyst()
+        return analyst.run()
+    except OpenRouterError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Advisor model call failed: {exc.message}",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

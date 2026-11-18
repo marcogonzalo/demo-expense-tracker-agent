@@ -38,7 +38,7 @@ Cada agente utiliza el tipo de modelo adecuado según la carga cognitiva de su t
 | :----------------------------------- | :--------------------------------------------- | :----------------------- | :----------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
 | **Fase 1: Ingesta y Categorización** | **System One** (clasificación rápida y tipada) | Decision model (Jev)     | `typesafe/jev-1.14` — primitiva **Choice**             | Etiqueta categorías fijas sin parsear prosa. Fallback chat: `google/gemini-2.5-flash` si hace falta demo conversacional.           |
 | **Fase 3: Evaluador de Necesidad**   | **System One** (juicio acotado a escala)       | Decision model (Jev)     | `typesafe/jev-1.14` — primitiva **Score**              | Escala ordenada 1–5 alineada con `NECESSITY_SCALE`; el código usa el nivel tipado y la UI expande etiqueta/descripción.            |
-| **Fase 4: Analista Financiero**      | **System Two** (razonamiento + prosa)          | LLM razonador / Frontier | `deepseek/deepseek-r1` / `anthropic/claude-3.7-sonnet` | Cruza fechas, importes y niveles para inferir anomalías y redactar recomendaciones. Jev no sirve aquí: no genera informe en texto. |
+| **Fase 4: Analista Financiero**      | **System Two** (razonamiento + prosa)          | LLM razonador / Frontier | `deepseek/deepseek-r1-0528` (fallback chat: `google/gemini-2.5-flash`) | Cruza fechas, importes y niveles para inferir anomalías y redactar recomendaciones. Jev no sirve aquí: no genera informe en texto. |
 
 ---
 

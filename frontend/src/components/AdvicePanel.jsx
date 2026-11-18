@@ -22,7 +22,7 @@ export default function AdvicePanel({
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed" style={{ color: "var(--fg-muted)" }}>
             Informe del asesor (System Two): patrones, excesos de noviembre y acciones concretas
-            para el día a día.
+            para el día a día. Puede tardar 1–2 minutos.
           </p>
         </div>
         <button

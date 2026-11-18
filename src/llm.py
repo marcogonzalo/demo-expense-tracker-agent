@@ -9,6 +9,15 @@ import httpx
 from src.config import OPENROUTER_API_KEY, OPENROUTER_BASE_URL, OPENROUTER_CHAT_MODEL
 
 
+class OpenRouterError(RuntimeError):
+    """Raised when OpenRouter returns a non-success chat completion response."""
+
+    def __init__(self, status_code: int, message: str) -> None:
+        self.status_code = status_code
+        self.message = message
+        super().__init__(f"OpenRouter {status_code}: {message}")
+
+
 class OpenRouterClient:
     """Thin HTTP client for OpenRouter chat completions."""
 
@@ -32,6 +41,7 @@ class OpenRouterClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         model: str | None = None,
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
         """Call chat completions and return a normalized assistant message."""
         payload: dict[str, Any] = {
@@ -40,6 +50,8 @@ class OpenRouterClient:
         }
         if tools:
             payload["tools"] = tools
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -50,14 +62,36 @@ class OpenRouterClient:
 
         url = f"{self.base_url}/chat/completions"
         print("openrouter_url", url)
+        print("openrouter_model", payload["model"])
         with httpx.Client(timeout=self.timeout) as client:
             response = client.post(url, headers=headers, json=payload)
-            response.raise_for_status()
+            if response.is_error:
+                detail = _extract_error_message(response)
+                print("openrouter_error", detail)
+                raise OpenRouterError(response.status_code, detail)
             body = response.json()
 
         message = body["choices"][0]["message"]
+        content = message.get("content")
+        # Some reasoning models may briefly return empty content; keep reasoning
+        # only as a last-resort fallback for debugging empty finals.
+        if not content and not message.get("tool_calls"):
+            content = message.get("reasoning")
         return {
             "role": message.get("role", "assistant"),
-            "content": message.get("content"),
+            "content": content,
             "tool_calls": message.get("tool_calls"),
         }
+
+
+def _extract_error_message(response: httpx.Response) -> str:
+    try:
+        payload = response.json()
+    except ValueError:
+        return response.text.strip() or response.reason_phrase
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, dict):
+        return str(error.get("message") or error)
+    if isinstance(error, str):
+        return error
+    return response.text.strip() or response.reason_phrase

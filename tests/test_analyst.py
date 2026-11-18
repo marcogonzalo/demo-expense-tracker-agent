@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from src.agents.analyst import ANALYST_SYSTEM_PROMPT, Analyst, _split_sections
+from src.agents.analyst import (
+    ANALYST_SYSTEM_PROMPT,
+    Analyst,
+    _split_sections,
+    build_analyst_dossier,
+)
 from src.db import ExpenseDB
 
 
@@ -41,6 +45,37 @@ Pon un tope semanal de ocio.
         self.assertIn("tope", sections["actions"])
 
 
+class TestBuildAnalystDossier(unittest.TestCase):
+    def test_includes_baseline_and_november_spike(self) -> None:
+        movements = [
+            {
+                "date": "2026-06-01",
+                "concept": "Nómina mensual",
+                "amount": 1350.0,
+                "category": "Ingresos",
+                "necessity_level": None,
+            },
+            {
+                "date": "2026-06-02",
+                "concept": "Alquiler",
+                "amount": -700.0,
+                "category": "Vivienda",
+                "necessity_level": 1,
+            },
+            {
+                "date": "2026-11-28",
+                "concept": "Smartwatch Amazon",
+                "amount": -149.0,
+                "category": "Compras",
+                "necessity_level": 5,
+            },
+        ]
+        dossier = build_analyst_dossier(movements)
+        self.assertIn("baseline_savings_eur=650.00", dossier)
+        self.assertIn("november_last_week_level_4_5_total_eur=149.00", dossier)
+        self.assertIn("Smartwatch Amazon", dossier)
+
+
 class TestAnalystRun(unittest.TestCase):
     def setUp(self) -> None:
         self._tmpdir = tempfile.TemporaryDirectory()
@@ -58,45 +93,28 @@ class TestAnalystRun(unittest.TestCase):
         self.db.close()
         self._tmpdir.cleanup()
 
-    def test_run_uses_tool_then_returns_report(self) -> None:
+    def test_run_reads_tool_data_then_asks_model_once(self) -> None:
         llm = MagicMock()
-        llm.chat.side_effect = [
-            {
-                "role": "assistant",
-                "content": None,
-                "tool_calls": [
-                    {
-                        "id": "call_1",
-                        "type": "function",
-                        "function": {
-                            "name": "read_analyzed_movements",
-                            "arguments": "{}",
-                        },
-                    }
-                ],
-            },
-            {
-                "role": "assistant",
-                "content": (
-                    "## 1. Patrones de consumo identificados\nBase estable.\n\n"
-                    "## 2. Casos que exceden los patrones\nPico noviembre.\n\n"
-                    "## 3. Acciones sugeridas\nLimita Compras a 50€/semana."
-                ),
-                "tool_calls": None,
-            },
-        ]
-        analyst = Analyst(llm=llm, db=self.db, model="deepseek/deepseek-r1")
+        llm.chat.return_value = {
+            "role": "assistant",
+            "content": (
+                "## 1. Patrones de consumo identificados\nBase estable.\n\n"
+                "## 2. Casos que exceden los patrones\nPico noviembre.\n\n"
+                "## 3. Acciones sugeridas\nLimita Compras a 50€/semana."
+            ),
+            "tool_calls": None,
+        }
+        analyst = Analyst(llm=llm, db=self.db, model="deepseek/deepseek-r1-0528")
         result = analyst.run()
 
         self.assertIn("Limita Compras", result["report"])
         self.assertIn("semana", result["sections"]["actions"])
-        self.assertEqual(result["model"], "deepseek/deepseek-r1")
-        self.assertEqual(llm.chat.call_count, 2)
-        # Tool result should have been fed back into the agent messages.
-        tool_msgs = [m for m in analyst.agent.messages if m.get("role") == "tool"]
-        self.assertEqual(len(tool_msgs), 1)
-        payload = json.loads(tool_msgs[0]["content"])
-        self.assertEqual(payload[0]["necessity_level"], 5)
+        self.assertEqual(result["model"], "deepseek/deepseek-r1-0528")
+        self.assertEqual(result["movements_analyzed"], 1)
+        self.assertEqual(llm.chat.call_count, 1)
+        user_prompt = llm.chat.call_args.args[0][1]["content"]
+        self.assertIn("Smartwatch Amazon", user_prompt)
+        self.assertIn("read_analyzed_movements", user_prompt)
 
 
 if __name__ == "__main__":

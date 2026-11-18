@@ -27,12 +27,14 @@ class Agent:
         system_prompt: str | None = None,
         max_iterations: int = 8,
         max_tool_calls: int = 20,
+        max_tokens: int | None = None,
     ) -> None:
         self.llm = llm
         self.tools = tools or {}
         self.tool_specs = tool_specs or []
         self.max_iterations = max_iterations
         self.max_tool_calls = max_tool_calls
+        self.max_tokens = max_tokens
         self.messages: list[dict[str, Any]] = []
         if system_prompt:
             self.messages.append({"role": "system", "content": system_prompt})
@@ -45,7 +47,11 @@ class Agent:
         for iteration in range(1, self.max_iterations + 1):
             print("agent_iteration", iteration)
             tools_arg = self.tool_specs if self.tool_specs else None
-            assistant = self.llm.chat(self.messages, tools=tools_arg)
+            assistant = self.llm.chat(
+                self.messages,
+                tools=tools_arg,
+                max_tokens=self.max_tokens,
+            )
             self.messages.append(self._assistant_message(assistant))
 
             tool_calls = assistant.get("tool_calls") or []
