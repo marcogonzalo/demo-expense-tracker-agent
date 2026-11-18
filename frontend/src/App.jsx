@@ -26,7 +26,7 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     async function load() {
       setLoading(true);
       setError("");
@@ -35,21 +35,19 @@ export default function App() {
           fetchMetrics(),
           fetchMovements(),
         ]);
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setMetrics(metricsPayload);
         setMovements(movementsPayload.items || []);
       } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load dashboard data");
-        }
+        if (controller.signal.aborted) return;
+        const message = err instanceof Error ? err.message : "Failed to load dashboard data";
+        setError(message === "Failed to fetch" ? "API unreachable. Is backend-dev healthy on :8000?" : message);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     load();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, []);
 
   const topCategory = metrics?.by_category?.[0];

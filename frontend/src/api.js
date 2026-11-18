@@ -1,11 +1,21 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
-async function getJson(path) {
-  const response = await fetch(`${API_BASE}${path}`);
-  if (!response.ok) {
-    throw new Error(`Request failed: ${response.status} ${path}`);
+async function getJson(path, { retries = 4, delayMs = 400 } = {}) {
+  let lastError;
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetch(`${API_BASE}${path}`);
+      if (!response.ok) {
+        throw new Error(`Request failed: ${response.status} ${path}`);
+      }
+      return await response.json();
+    } catch (error) {
+      lastError = error;
+      if (attempt === retries) break;
+      await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
+    }
   }
-  return response.json();
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 export function fetchMovements() {
