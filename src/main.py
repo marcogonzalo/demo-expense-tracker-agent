@@ -2,13 +2,26 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from typing import Any
 
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from src.agents.ingester import Ingester
 from src.config import APP_NAME, APP_VERSION, WORKDIR
+from src.db import ExpenseDB
+from src.metrics import compute_metrics
 
 print("WORKDIR", WORKDIR)
 
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
@@ -24,4 +37,39 @@ def root() -> dict[str, str]:
         "message": "Expense tracker agent API",
         "docs": "/docs",
         "health": "/health",
+        "movements": "/api/movements",
+        "metrics": "/api/metrics",
     }
+
+
+@app.get("/api/movements")
+def list_movements() -> dict[str, Any]:
+    """List categorized movements persisted by the Fase 1 ingester."""
+    db = ExpenseDB()
+    try:
+        items = sorted(
+            db.list_movements(),
+            key=lambda row: (str(row.get("date") or ""), str(row.get("concept") or "")),
+            reverse=True,
+        )
+        return {"count": len(items), "items": items}
+    finally:
+        db.close()
+
+
+@app.get("/api/metrics")
+def get_metrics() -> dict[str, Any]:
+    """Return category spend shares and monthly average vs November peak."""
+    db = ExpenseDB()
+    try:
+        movements = db.list_movements()
+        return compute_metrics(movements)
+    finally:
+        db.close()
+
+
+@app.post("/api/ingest")
+def trigger_ingest(csv_path: str = "expenses_log.csv") -> dict[str, Any]:
+    """Run the Fase 1 ingester pipeline (CSV -> Jev -> TinyDB)."""
+    ingester = Ingester()
+    return ingester.run(csv_path)
