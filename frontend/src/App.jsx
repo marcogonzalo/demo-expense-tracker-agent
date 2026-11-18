@@ -4,7 +4,9 @@ import {
   fetchMovements,
   fetchNecessityScale,
   formatMoney,
+  requestAdvice,
 } from "./api";
+import AdvicePanel from "./components/AdvicePanel";
 import CategoryBreakdown from "./components/CategoryBreakdown";
 import MonthlyComparison from "./components/MonthlyComparison";
 import NecessityLegend from "./components/NecessityLegend";
@@ -24,6 +26,9 @@ export default function App() {
   const [metrics, setMetrics] = useState(null);
   const [movements, setMovements] = useState([]);
   const [necessityLevels, setNecessityLevels] = useState([]);
+  const [advice, setAdvice] = useState(null);
+  const [adviceLoading, setAdviceLoading] = useState(false);
+  const [adviceError, setAdviceError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -62,6 +67,19 @@ export default function App() {
     load();
     return () => controller.abort();
   }, []);
+
+  async function handleGenerateAdvice() {
+    setAdviceLoading(true);
+    setAdviceError("");
+    try {
+      const payload = await requestAdvice();
+      setAdvice(payload);
+    } catch (err) {
+      setAdviceError(err instanceof Error ? err.message : "No se pudo generar el consejo");
+    } finally {
+      setAdviceLoading(false);
+    }
+  }
 
   const topCategory = metrics?.by_category?.[0];
   const excessiveCount = movements.filter(
@@ -162,6 +180,15 @@ export default function App() {
           <div className="mt-14 grid gap-12 lg:grid-cols-[0.85fr_1.15fr]">
             <NecessityLegend levels={necessityLevels} />
             <TransactionList items={movements} />
+          </div>
+
+          <div className="mt-14">
+            <AdvicePanel
+              advice={advice}
+              loading={adviceLoading}
+              error={adviceError}
+              onGenerate={handleGenerateAdvice}
+            />
           </div>
         </>
       )}

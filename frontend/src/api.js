@@ -30,6 +30,14 @@ export function fetchNecessityScale() {
   return getJson("/api/necessity-scale");
 }
 
+export async function requestAdvice() {
+  const response = await fetch(`${API_BASE}/api/advice`, { method: "POST" });
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status} /api/advice`);
+  }
+  return response.json();
+}
+
 export function formatMoney(value) {
   return new Intl.NumberFormat("es-ES", {
     style: "currency",

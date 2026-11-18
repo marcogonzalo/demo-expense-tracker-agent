@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.agents.analyst import Analyst
 from src.agents.evaluator import Evaluator
 from src.agents.ingester import Ingester
 from src.config import APP_NAME, APP_VERSION, WORKDIR
@@ -46,6 +47,7 @@ def root() -> dict[str, str]:
         "metrics": "/api/metrics",
         "necessity_scale": "/api/necessity-scale",
         "evaluate": "/api/evaluate",
+        "advice": "/api/advice",
     }
 
 
@@ -93,3 +95,10 @@ def trigger_evaluate(only_missing: bool = False) -> dict[str, Any]:
     """Run the Fase 3 evaluator (expenses -> Jev Score -> necessity_level)."""
     evaluator = Evaluator()
     return evaluator.run(only_missing=only_missing)
+
+
+@app.post("/api/advice")
+def trigger_advice() -> dict[str, Any]:
+    """Run the Fase 4 analyst advisor (System Two savings report)."""
+    analyst = Analyst()
+    return analyst.run()
