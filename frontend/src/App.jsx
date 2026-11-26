@@ -3,12 +3,11 @@ import {
   fetchMetrics,
   fetchMovements,
   fetchNecessityScale,
-  formatMoney,
   requestAdvice,
 } from "./api";
 import AdvicePanel from "./components/AdvicePanel";
 import CategoryBreakdown from "./components/CategoryBreakdown";
-import MonthlyComparison from "./components/MonthlyComparison";
+import MonthlyComparison, { excessDateRange } from "./components/MonthlyComparison";
 import NecessityLegend from "./components/NecessityLegend";
 import ThemeToggle from "./components/ThemeToggle";
 import TransactionList from "./components/TransactionList";
@@ -81,10 +80,8 @@ export default function App() {
     }
   }
 
-  const topCategory = metrics?.by_category?.[0];
-  const excessiveCount = movements.filter(
-    (row) => Number(row.necessity_level) >= 4 && Number(row.amount) < 0,
-  ).length;
+  const peakMonth = metrics?.november_peak?.month;
+  const excessRange = excessDateRange(movements, peakMonth);
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
@@ -124,71 +121,28 @@ export default function App() {
       {!loading && !error && (
         <>
           <section
-            className="rise mb-10 grid gap-6 border-y py-6 sm:grid-cols-4"
+            className="mb-14 grid gap-10 border-y py-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start"
             style={{ borderColor: "var(--panel-line)" }}
           >
-            <div>
-              <p className="text-sm" style={{ color: "var(--fg-muted)" }}>
-                Total spent
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold tabular-nums">
-                {formatMoney(metrics?.total_expense || 0)}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm" style={{ color: "var(--fg-muted)" }}>
-                Heaviest category
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold">
-                {topCategory?.category || "—"}
-              </p>
-              {topCategory && (
-                <p className="text-sm tabular-nums" style={{ color: "var(--fg-muted)" }}>
-                  {topCategory.percentage.toFixed(1)}% of outflows
-                </p>
-              )}
-            </div>
-            <div>
-              <p className="text-sm" style={{ color: "var(--fg-muted)" }}>
-                Tracked movements
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold tabular-nums">
-                {movements.length}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm" style={{ color: "var(--fg-muted)" }}>
-                Excessive / unnecessary
-              </p>
-              <p
-                className="mt-1 font-display text-3xl font-semibold tabular-nums"
-                style={{ color: excessiveCount ? "var(--danger)" : "var(--accent)" }}
-              >
-                {excessiveCount}
-              </p>
-            </div>
-          </section>
-
-          <div className="grid gap-12 lg:grid-cols-[1.1fr_0.9fr]">
+            <MonthlyComparison metrics={metrics} excessRange={excessRange} />
             <CategoryBreakdown
               categories={metrics?.by_category || []}
               totalExpense={metrics?.total_expense || 0}
             />
-            <MonthlyComparison metrics={metrics} />
-          </div>
+          </section>
 
-          <div className="mt-14 grid gap-12 lg:grid-cols-[0.85fr_1.15fr]">
-            <NecessityLegend levels={necessityLevels} />
-            <TransactionList items={movements} />
-          </div>
-
-          <div className="mt-14">
+          <div className="mb-14">
             <AdvicePanel
               advice={advice}
               loading={adviceLoading}
               error={adviceError}
               onGenerate={handleGenerateAdvice}
             />
+          </div>
+
+          <div className="grid gap-12 lg:grid-cols-[0.85fr_1.15fr]">
+            <NecessityLegend levels={necessityLevels} />
+            <TransactionList items={movements} />
           </div>
         </>
       )}
